@@ -139,7 +139,7 @@ Existe `devoluciones_visita`, relacionada con una visita, con valor, estado, mé
 ## 5. Cambios en el código
 
 ### Edge Function `solicitar-visita`
-- Está desplegada y activa en versión 4.
+- Está desplegada y activa en versión 5.
 - Conserva la creación de cliente y visita.
 - Para solicitudes en Cali compara el barrio recibido con la lista activa, sin distinguir mayúsculas ni tildes.
 - Si coincide con un barrio de zona gratuita, guarda `estado_tarifa = gratuita` y tarifa $0.
