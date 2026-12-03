@@ -15,7 +15,9 @@ ON CONFLICT (nombre) DO UPDATE SET
 ALTER TABLE public.visitas
   ADD COLUMN IF NOT EXISTS id_barrio bigint
     REFERENCES public.barrios_visita(id_barrio) ON DELETE SET NULL,
-  ADD COLUMN IF NOT EXISTS estado_tarifa text NOT NULL DEFAULT 'pendiente_calculo';
+  ADD COLUMN IF NOT EXISTS estado_tarifa text NOT NULL DEFAULT 'pendiente_calculo',
+  ADD COLUMN IF NOT EXISTS tarifa_hora_snapshot numeric(12,2),
+  ADD COLUMN IF NOT EXISTS costo_desgaste_por_km_snapshot numeric(12,2);
 
 DO $$
 BEGIN
