@@ -22,24 +22,23 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return jsonResponse({ ok: false, error: "Método no permitido." }, 405);
 
   try {
-    // La publishable key es pública, pero evita que esta función acepte llamadas sin identificar el proyecto.
+    // La clave publicable solo identifica la aplicación; no concede privilegios administrativos.
     const publishableKeys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") ?? "{}");
     const expectedPublicKey = publishableKeys.default;
-    const suppliedPublicKey = req.headers.get("apikey");
-    if (!expectedPublicKey || suppliedPublicKey !== expectedPublicKey) {
+    if (!expectedPublicKey || req.headers.get("apikey") !== expectedPublicKey) {
       return jsonResponse({ ok: false, error: "Solicitud no autorizada." }, 401);
     }
 
-    const secretKeys = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") ?? "{}");
-    const secretKey = secretKeys.default;
+    // La clave service_role solo se utiliza dentro de esta función, nunca en el navegador.
+    // Supabase mantiene esta variable heredada disponible en proyectos existentes.
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
     const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    if (!supabaseUrl || !secretKey) {
-      console.error("Faltan SUPABASE_URL o SUPABASE_SECRET_KEYS.default.");
+    if (!supabaseUrl || !serviceRoleKey) {
+      console.error("Faltan SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY.");
       return jsonResponse({ ok: false, error: "El servicio no está configurado." }, 500);
     }
 
     const body = await req.json();
-    // Campo trampa para bots automatizados.
     if (cleanText(body.website, 200)) return jsonResponse({ ok: false, error: "Solicitud inválida." }, 400);
 
     const nombre = cleanText(body.nombre, 100);
@@ -57,59 +56,36 @@ Deno.serve(async (req: Request) => {
     if (fechaSolicitada.getTime() < Date.now() + 60 * 60 * 1000) {
       return jsonResponse({ ok: false, error: "Selecciona una fecha de al menos una hora en el futuro." }, 400);
     }
-    if (correo && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(correo)) {
+    if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
       return jsonResponse({ ok: false, error: "El correo electrónico no tiene un formato válido." }, 400);
     }
 
-    const admin = createClient(supabaseUrl, secretKey, {
+    const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    // Reutiliza el registro del cliente si ya existe ese número; de lo contrario crea uno.
-    const { data: existingClient, error: lookupError } = await admin
+    // Cada solicitud pública crea un registro de cliente independiente.
+    // No se modifica un cliente existente basándose únicamente en un teléfono no verificado.
+    const { data: newClient, error: insertClientError } = await admin
       .from("clientes")
+      .insert({
+        nombre,
+        telefono_whatsapp: telefono,
+        correo: correo || null,
+        direccion,
+        barrio: barrio || null,
+        ciudad,
+        etapa: "prospecto",
+      })
       .select("id_cliente")
-      .eq("telefono_whatsapp", telefono)
-      .limit(1)
-      .maybeSingle();
+      .single();
 
-    if (lookupError) throw lookupError;
-
-    let clientId = existingClient?.id_cliente;
-    if (clientId) {
-      const { error: updateClientError } = await admin
-        .from("clientes")
-        .update({
-          nombre,
-          correo: correo || null,
-          direccion,
-          barrio: barrio || null,
-          ciudad,
-        })
-        .eq("id_cliente", clientId);
-      if (updateClientError) throw updateClientError;
-    } else {
-      const { data: newClient, error: insertClientError } = await admin
-        .from("clientes")
-        .insert({
-          nombre,
-          telefono_whatsapp: telefono,
-          correo: correo || null,
-          direccion,
-          barrio: barrio || null,
-          ciudad,
-          etapa: "prospecto",
-        })
-        .select("id_cliente")
-        .single();
-      if (insertClientError) throw insertClientError;
-      clientId = newClient.id_cliente;
-    }
+    if (insertClientError) throw insertClientError;
 
     const { data: visit, error: visitError } = await admin
       .from("visitas")
       .insert({
-        id_cliente: clientId,
+        id_cliente: newClient.id_cliente,
         nombre_solicitante: nombre,
         telefono_solicitante: telefono,
         direccion,
@@ -133,9 +109,7 @@ Deno.serve(async (req: Request) => {
 
     if (configError) console.error("No se pudo leer whatsapp_negocio:", configError.message);
     const rawWhatsapp = whatsappConfig?.valor;
-    const whatsapp = typeof rawWhatsapp === "string"
-      ? rawWhatsapp.replace(/\\D/g, "")
-      : "";
+    const whatsapp = typeof rawWhatsapp === "string" ? rawWhatsapp.replace(/\D/g, "") : "";
 
     return jsonResponse({
       ok: true,
