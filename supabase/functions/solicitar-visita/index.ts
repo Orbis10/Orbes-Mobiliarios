@@ -100,6 +100,7 @@ Deno.serve(async (req: Request) => {
     const fuelPrice = Number(config.precio_combustible_galon ?? 16500);
     const kmPerGallon = Number(config.rendimiento_vehiculo_km_galon ?? 60);
     const hourlyRate = Number(config.tarifa_hora_trabajo_cop ?? 15000);
+    const wearRate = Number(config.costo_desgaste_por_km_cop ?? 0);
 
     const isFree = tipoZona === "gratuita";
     const tariffState = isFree ? "gratuita" : "pendiente_calculo";
@@ -142,6 +143,8 @@ Deno.serve(async (req: Request) => {
         precio_combustible_galon_snapshot: fuelPrice,
         rendimiento_km_galon_snapshot: kmPerGallon,
         tarifa_minima_snapshot: Number(config.tarifa_minima_visita_cop ?? 0),
+        tarifa_hora_snapshot: hourlyRate,
+        costo_desgaste_por_km_snapshot: wearRate,
         costo_desgaste_snapshot: 0,
       })
       .select("id_visita, referencia")
