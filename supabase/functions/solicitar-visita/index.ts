@@ -135,7 +135,7 @@ Deno.serve(async (req: Request) => {
         fecha_solicitada: fechaSolicitada.toISOString(),
         notas_cliente: notas || null,
         estado: "solicitada",
-        estado_pago: "no_aplica",
+        estado_pago: isFree ? "no_aplica" : "pendiente",
         estado_tarifa: tariffState,
         tarifa_calculada: 0,
         tarifa_cobrada: 0,
