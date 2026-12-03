@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Solicita una visita técnica de Orbes Mobiliarios.">
+  <title>Agendar visita | Orbes Mobiliarios</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <main class="page">
+    <header class="site-header">
+      <a class="brand" href="./" aria-label="Orbes Mobiliarios, inicio">
+        <span class="brand-mark">O</span>
+        <span>ORBES <small>MOBILIARIOS</small></span>
+      </a>
+      <span class="header-note">Diseño · Fabricación · Instalación</span>
+    </header>
+
+    <section class="intro">
+      <p class="eyebrow">ATENCIÓN PERSONALIZADA</p>
+      <h1>Agenda tu visita técnica</h1>
+      <p>Cuéntanos qué necesitas. Revisaremos tu solicitud y nos pondremos en contacto para confirmar la visita.</p>
+    </section>
+
+    <section class="form-card">
+      <div class="card-heading">
+        <div>
+          <p class="eyebrow">SOLICITUD DE VISITA</p>
+          <h2>Datos del cliente</h2>
+        </div>
+        <span class="step">01 / 01</span>
+      </div>
+
+      <form id="visit-form">
+        <div class="form-grid">
+          <label class="field">
+            <span>Nombre completo <b>*</b></span>
+            <input name="nombre" type="text" autocomplete="name" maxlength="100" required placeholder="Tu nombre">
+          </label>
+
+          <label class="field">
+            <span>WhatsApp / teléfono <b>*</b></span>
+            <input name="telefono" type="tel" autocomplete="tel" inputmode="tel" maxlength="25" required placeholder="Ej. 300 123 4567">
+          </label>
+
+          <label class="field">
+            <span>Correo electrónico</span>
+            <input name="correo" type="email" autocomplete="email" maxlength="150" placeholder="correo@ejemplo.com">
+          </label>
+
+          <label class="field">
+            <span>Ciudad o municipio <b>*</b></span>
+            <input name="ciudad" type="text" autocomplete="address-level2" maxlength="100" required placeholder="Ciudad">
+          </label>
+
+          <label class="field field-wide">
+            <span>Dirección donde se realizará la visita <b>*</b></span>
+            <input name="direccion" type="text" autocomplete="street-address" maxlength="220" required placeholder="Dirección completa">
+          </label>
+
+          <label class="field">
+            <span>Barrio</span>
+            <input name="barrio" type="text" maxlength="100" placeholder="Barrio">
+          </label>
+
+          <label class="field">
+            <span>Fecha y hora solicitadas <b>*</b></span>
+            <input name="fecha" id="fecha" type="datetime-local" required>
+            <small>La fecha queda pendiente de confirmación por el negocio.</small>
+          </label>
+
+          <label class="field field-wide">
+            <span>¿Qué mueble o espacio deseas cotizar?</span>
+            <textarea name="notas" rows="4" maxlength="1200" placeholder="Ej. Cocina integral, clóset, mueble de baño... Describe brevemente lo que necesitas."></textarea>
+          </label>
+        </div>
+
+        <label class="trap" aria-hidden="true">
+          No completar este campo
+          <input name="website" type="text" tabindex="-1" autocomplete="off">
+        </label>
+
+        <label class="consent">
+          <input name="consentimiento" type="checkbox" required>
+          <span>Autorizo el uso de estos datos para gestionar mi solicitud y contactarme sobre la visita. <b>*</b></span>
+        </label>
+
+        <button id="submit-button" type="submit">
+          <span>Enviar solicitud</span>
+          <span aria-hidden="true">→</span>
+        </button>
+
+        <p class="form-footnote">Enviar la solicitud no significa que la visita esté confirmada. El equipo revisará la fecha y te contactará.</p>
+      </form>
+
+      <div id="feedback" class="feedback" role="status" aria-live="polite" hidden></div>
+      <div id="whatsapp-action" class="whatsapp-action" hidden></div>
+    </section>
+
+    <footer class="site-footer">
+      <span>ORBES MOBILIARIOS</span>
+      <span>Tu espacio, bien pensado.</span>
+    </footer>
+  </main>
+</body>
+</html>
