@@ -10,7 +10,6 @@ const feedback = document.querySelector("#feedback");
 const whatsappAction = document.querySelector("#whatsapp-action");
 const dateInput = document.querySelector("#fecha");
 
-// Las fechas se muestran según la hora local del dispositivo.
 const now = new Date();
 now.setMinutes(now.getMinutes() - now.getTimezoneOffset());
 dateInput.min = new Date(now.getTime() + 60 * 60 * 1000).toISOString().slice(0, 16);
@@ -25,7 +24,6 @@ form.addEventListener("submit", async (event) => {
   event.preventDefault();
   feedback.hidden = true;
   whatsappAction.hidden = true;
-
   if (!form.reportValidity()) return;
 
   const data = new FormData(form);
@@ -45,30 +43,24 @@ form.addEventListener("submit", async (event) => {
   button.querySelector("span:first-child").textContent = "Enviando solicitud...";
 
   try {
-    const { data: result, error } = await supabase.functions.invoke("solicitar-visita", {
-      body: payload,
-    });
-
+    const { data: result, error } = await supabase.functions.invoke("solicitar-visita", { body: payload });
     if (error) throw error;
-    if (!result?.ok || !result?.referencia) {
-      throw new Error(result?.error || "No fue posible registrar la solicitud.");
-    }
+    if (!result?.ok || !result?.referencia) throw new Error(result?.error || "No fue posible registrar la solicitud.");
 
-    showFeedback(
-      `Solicitud registrada. Tu número de referencia es ${result.referencia}. La fecha todavía debe ser confirmada por el equipo.`
-    );
+    const tariffMessage = result.mensaje_tarifa ? "\n" + result.mensaje_tarifa : "";
+    showFeedback("Solicitud registrada. Referencia: " + result.referencia + ". " + (result.message || "Pendiente de confirmación.") + tariffMessage);
     form.reset();
 
     if (result.whatsapp) {
       const message = [
         "Hola, acabo de registrar una solicitud de visita en Orbes Mobiliarios.",
-        `Referencia: ${result.referencia}`,
-        `Nombre: ${payload.nombre}`,
-        `Fecha solicitada: ${new Date(payload.fecha_solicitada).toLocaleString("es-CO")}`,
+        "Referencia: " + result.referencia,
+        "Nombre: " + payload.nombre,
+        "Fecha solicitada: " + new Date(payload.fecha_solicitada).toLocaleString("es-CO"),
         "Quedo atento(a) a la confirmación.",
-      ].join("\\n");
-      const url = `https://wa.me/${result.whatsapp}?text=${encodeURIComponent(message)}`;
-      whatsappAction.innerHTML = "";
+      ].join("\n");
+      const url = "https://wa.me/" + result.whatsapp + "?text=" + encodeURIComponent(message);
+      whatsappAction.replaceChildren();
       const link = document.createElement("a");
       link.href = url;
       link.target = "_blank";
@@ -77,16 +69,11 @@ form.addEventListener("submit", async (event) => {
       whatsappAction.appendChild(link);
       whatsappAction.hidden = false;
     } else {
-      showFeedback(
-        `Solicitud registrada con referencia ${result.referencia}. El WhatsApp del negocio todavía no está configurado; conserva esta referencia.`
-      );
+      showFeedback("Solicitud registrada con referencia " + result.referencia + ". " + (result.mensaje_tarifa || "") + " El WhatsApp del negocio todavía no está configurado.");
     }
   } catch (error) {
     console.error("Error al registrar visita:", error);
-    showFeedback(
-      error?.message || "Ocurrió un error al enviar la solicitud. Inténtalo nuevamente.",
-      true
-    );
+    showFeedback(error?.message || "Ocurrió un error al enviar la solicitud. Inténtalo nuevamente.", true);
   } finally {
     button.disabled = false;
     button.querySelector("span:first-child").textContent = "Enviar solicitud";
