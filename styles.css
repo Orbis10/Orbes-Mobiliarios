@@ -40,7 +40,7 @@ button { width: 100%; display: flex; justify-content: space-between; align-items
 button:hover { background: var(--accent-dark); }
 button:disabled { opacity: .55; cursor: wait; }
 .form-footnote { margin: 14px 0 0; color: var(--muted); font-size: 11px; line-height: 1.55; text-align: center; }
-.feedback { margin-top: 20px; padding: 14px 16px; border-radius: 8px; background: var(--soft); color: var(--accent-dark); font-size: 13px; line-height: 1.55; }
+.feedback { margin-top: 20px; padding: 14px 16px; border-radius: 8px; background: var(--soft); color: var(--accent-dark); font-size: 13px; line-height: 1.55; white-space: pre-line; }
 .feedback.error { background: #fbefed; color: #8a3329; }
 .whatsapp-action { margin-top: 12px; }
 .whatsapp-action a { display: block; padding: 14px; border-radius: 8px; background: #eaf5ed; color: #1c6638; text-align: center; text-decoration: none; font-size: 13px; font-weight: 750; }
