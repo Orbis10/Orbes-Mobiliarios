@@ -1,23 +1,24 @@
-# Orbes Mobiliarios — solicitud de visita
+# Orbes Mobiliarios — catálogo, solicitudes y administración
 
-Frontend inicial en HTML, CSS y JavaScript puro. La solicitud pública se registra mediante la Edge Function `solicitar-visita`; el navegador nunca recibe una clave secreta.
+Aplicación web estática en HTML, CSS y JavaScript, conectada al proyecto Supabase.
 
-## Archivos
-- `index.html`: formulario de solicitud.
-- `styles.css`: estilos responsive.
-- `app.js`: conexión al proyecto Supabase y apertura de WhatsApp.
-- `supabase/functions/solicitar-visita/index.ts`: backend de registro seguro.
+## Módulos
+- `index.html`: catálogo principal por cocinas, closets, muebles y puertas.
+- `formulario/index.html`: formulario de visitas; admite varios productos, cantidades, dirección y hora solicitada.
+- `administrador.html`: acceso administrativo, solicitudes, tarifas manuales, agenda y plantilla de WhatsApp.
+- `supabase/functions/solicitar-visita/index.ts`: registra solicitudes de forma segura.
 
-## Flujo actual
-1. El cliente envía sus datos y fecha solicitada.
-2. La Edge Function valida y crea/actualiza el cliente.
-3. Registra la visita con estado `solicitada` y pago `pendiente`.
-4. Devuelve la referencia.
-5. Si `configuracion.whatsapp_negocio` tiene un número válido, el formulario muestra el enlace para continuar en WhatsApp.
+## Flujo
+1. El visitante selecciona uno o varios productos en el catálogo y continúa al formulario.
+2. La solicitud se registra en Supabase; el cliente no recibe ni ve una tarifa.
+3. El administrador revisa la solicitud, registra manualmente el precio y prepara el mensaje de WhatsApp.
+4. La visita pasa a la agenda cuando el administrador la confirma.
 
-## Pendiente antes de publicar
-- Configurar `whatsapp_negocio` con el número internacional del negocio, solo dígitos e incluyendo el indicativo de Colombia (57).
-- Configurar dirección y coordenadas del origen, precio de combustible, rendimiento, costo por hora y tarifa mínima.
-- Integrar un proveedor de rutas para calcular distancia y tiempo reales. El formulario inicial no calcula ni cobra tarifas todavía.
-- Revisar las advertencias de seguridad detectadas por Supabase y añadir protección contra abuso/rate limiting antes de anunciar el formulario públicamente.
-- Configurar el dominio permitido en CORS cuando el sitio tenga dominio definitivo.
+## Rutas y tarifas
+La consulta de Google Routes y el cálculo automático de tarifas están desactivados en esta etapa. La tarifa queda pendiente de revisión manual en el administrador. No se necesita una clave de Google Maps para registrar solicitudes.
+
+## Publicación
+El repositorio todavía requiere configurar un proveedor de hosting estático (por ejemplo GitHub Pages, Netlify o Vercel) para obtener una URL pública. Supabase almacena los datos y ejecuta la función; no aloja por sí solo estas páginas HTML.
+
+## Configuración de administrador
+Crear el usuario en Supabase Authentication y asignarle el rol `admin` en `public.perfiles`. No guardar contraseñas en el repositorio. Las políticas RLS deben permitir al rol administrativo consultar y actualizar visitas, agenda y plantillas.
