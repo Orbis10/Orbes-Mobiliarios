@@ -112,97 +112,6 @@ async function configNumero(admin: Cliente, clave: string): Promise<number> {
   return Number(data);
 }
 
-// Consulta distancia y tiempo de ida con Google Routes API (solo servidor; la clave es un secreto).
-async function consultarRuta(origen: string, destino: string, apiKey: string) {
-  const resp = await fetch("https://routes.googleapis.com/directions/v2:computeRoutes", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Goog-Api-Key": apiKey,
-      "X-Goog-FieldMask": "routes.distanceMeters,routes.duration",
-    },
-    body: JSON.stringify({
-      origin: { address: origen },
-      destination: { address: destino },
-      travelMode: "DRIVE",
-      languageCode: "es-CO",
-      regionCode: "CO",
-      units: "METRIC",
-    }),
-    signal: AbortSignal.timeout(8000),
-  });
-  if (!resp.ok) {
-    const texto = await resp.text();
-    throw new Error(`Routes API ${resp.status}: ${texto.slice(0, 150)}`);
-  }
-  const data = await resp.json();
-  const ruta = data.routes?.[0];
-  if (!ruta || typeof ruta.duration !== "string") throw new Error("Sin ruta para esa dirección");
-  const segundos = parseInt(ruta.duration.replace("s", ""), 10);
-  if (Number.isNaN(segundos)) throw new Error("Duración de ruta inválida");
-  return {
-    km: Math.round(Number(ruta.distanceMeters ?? 0) / 10) / 100,
-    minutos: Math.max(1, Math.ceil(segundos / 60)),
-  };
-}
-
-// Calcula la tarifa de una visita no gratuita. Nunca lanza: si algo falla, deja la visita en revisión.
-async function calcularTarifaAutomatica(admin: Cliente, visita: Cliente) {
-  const marcarRevision = async (motivo: string) => {
-    await admin.from("visitas")
-      .update({ estado_tarifa: "pendiente_revision", ruta_error: motivo.slice(0, 200) })
-      .eq("id_visita", visita.id_visita);
-  };
-  try {
-    const apiKey = Deno.env.get("GOOGLE_MAPS_API_KEY");
-    if (!apiKey) return await marcarRevision("Google Maps no está configurado");
-
-    const maxDia = await configNumero(admin, "ruta_max_consultas_dia");
-    const inicioDia = new Date();
-    inicioDia.setUTCHours(0, 0, 0, 0);
-    const { count, error: conteoError } = await admin.from("visitas")
-      .select("id_visita", { count: "exact", head: true })
-      .eq("ruta_fuente", "google_routes")
-      .gte("ruta_calculada_en", inicioDia.toISOString());
-    if (conteoError) throw conteoError;
-    if ((count ?? 0) >= maxDia) return await marcarRevision("Se alcanzó el tope diario de consultas a Google Routes");
-
-    const { data: origenCfg, error: origenError } = await admin
-      .from("configuracion").select("valor").eq("clave", "direccion_origen").maybeSingle();
-    if (origenError) throw origenError;
-    const origen = typeof origenCfg?.valor === "string" ? origenCfg.valor : "";
-    if (!origen) return await marcarRevision("Falta la dirección de origen en la configuración");
-
-    const destino = [visita.direccion, visita.barrio, visita.ciudad, "Colombia"].filter(Boolean).join(", ");
-    const ruta = await consultarRuta(origen, destino, apiKey);
-
-    const maxKm = await configNumero(admin, "ruta_max_distancia_ida_km");
-    const maxMin = await configNumero(admin, "ruta_max_minutos_ida");
-    const fuera = ruta.km > maxKm || ruta.minutos > maxMin;
-
-    const { error: guardarError } = await admin.from("visitas").update({
-      distancia_ida_km: ruta.km,
-      minutos_desplazamiento: ruta.minutos,
-      ruta_fuente: "google_routes",
-      ruta_calculada_en: new Date().toISOString(),
-      ruta_error: fuera ? "Ruta fuera del rango habitual; revisar la dirección" : null,
-      ...(fuera ? { estado_tarifa: "pendiente_revision" } : {}),
-    }).eq("id_visita", visita.id_visita);
-    if (guardarError) throw guardarError;
-    if (fuera) return;
-
-    const { error: calcError } = await admin.rpc("recalcular_tarifa_visita", { p_id_visita: visita.id_visita });
-    if (calcError) throw calcError;
-  } catch (error) {
-    console.error("calcularTarifaAutomatica:", error);
-    try {
-      await marcarRevision(error instanceof Error ? error.message : "Error al calcular la ruta");
-    } catch (e) {
-      console.error("No se pudo marcar la visita para revisión:", e);
-    }
-  }
-}
-
 async function construirRespuesta(admin: Cliente, visita: Cliente) {
   const { data: filas, error } = await admin
     .from("configuracion")
@@ -384,7 +293,7 @@ Deno.serve(async (req: Request) => {
         tipoZona = zona?.tipo_zona ?? null;
       }
     }
-    const esGratuita = tipoZona === "gratuita";
+    const esGratuita = false; // Las tarifas se registran manualmente desde el administrador.
 
     // Un cliente por teléfono; un cliente existente no se modifica desde un formulario público.
     const buscarCliente = async () => {
@@ -426,7 +335,7 @@ Deno.serve(async (req: Request) => {
       minutos_visita: minutos,
       estado: "solicitada",
       estado_pago: esGratuita ? "no_aplica" : "pendiente",
-      estado_tarifa: esGratuita ? "gratuita" : "pendiente_calculo",
+      estado_tarifa: "pendiente_revision",
       tarifa_calculada: 0,
       tarifa_cobrada: 0,
       tarifa_exacta: esGratuita ? 0 : null,
@@ -442,16 +351,9 @@ Deno.serve(async (req: Request) => {
       throw visitaError;
     }
 
-    let visitaFinal = visita;
-    if (!esGratuita) {
-      await calcularTarifaAutomatica(admin, visita);
-      const { data: actualizada, error: actualizadaError } = await admin
-        .from("visitas").select(COLUMNAS_VISITA).eq("id_visita", visita.id_visita).single();
-      if (actualizadaError) throw actualizadaError;
-      visitaFinal = actualizada;
-    }
-
-    return json(await construirRespuesta(admin, visitaFinal));
+    // No se calcula tarifa ni ruta automáticamente en esta etapa.
+    // El administrador revisa la solicitud y registra manualmente el precio.
+    return json(await construirRespuesta(admin, visita));
   } catch (error) {
     console.error("solicitar-visita:", error);
     return json({ ok: false, error: "No se pudo registrar la solicitud. Revisa los datos e inténtalo nuevamente." }, 500);
